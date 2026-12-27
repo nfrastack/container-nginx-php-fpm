@@ -5,6 +5,7 @@
 This repository will build a [Nginx](https://www.nginx.org) w/[PHP-FPM](https://php.net) container image, suitable for serving PHP scripts, or utilizing as a base image for installing additional software.
 
 - Tracking PHP 5.3-8.5
+- Develop branch source-builds PHP 8.5 on Alpine 3.24
 - Easily enable / disable extensions based on your use case
 - Automatic Log rotation
 - Composer Included
@@ -35,6 +36,7 @@ This repository will build a [Nginx](https://www.nginx.org) w/[PHP-FPM](https://
 - [Maintenance](#maintenance)
   - [Shell Access](#shell-access)
 - [Support & Maintenance](#support--maintenance)
+- [Security](#security)
 - [License](#license)
 - [References](#references)
 
@@ -249,42 +251,70 @@ The image then writes two pool configs:
 
 ### Modules
 
+#### Build-time PHP modules
+
+`PHP_BUILD_MODULES` selects optional PECL modules. It is whitespace separated so it can be written across multiple lines:
+
+```dockerfile
+ARG PHP_VERSION="8.5"
+ARG PHP_BUILD_MODULES=" \
+    apcu \
+    igbinary \
+    msgpack \
+    redis \
+    imagick \
+    imap \
+"
+```
+
+Use `PHP_BUILD_MODULES=full` for the curated full variant, or `PHP_BUILD_MODULES=all` to build every module in the registry. Append `+version` to pin a PECL release, for example `redis+6.3.0` or `xdebug+3.5.1`. Plain names use the registry default for the selected PHP branch. Redis and Memcached automatically include igbinary and msgpack dependencies.
+
+The default `core` variant builds only the core module set (bundled extensions plus `apcu` and `imap`). Optional/PECL modules such as `igbinary`, `msgpack`, `redis`, `memcached`, `xdebug`, `gnupg` and `ldap` are **not** compiled into the core image. The `full` variant builds `full_modules` via `PHP_BUILD_MODULES=full`.
+
+#### Downstream and runtime module installation
+
+Downstream images should install only the extra modules they need. The standard pattern is to enable them in the downstream `BUILD_ENV` and let `php-ext install core` build the missing ones:
+
+```dockerfile
+BUILD_ENV="20-php-fpm/PHP_MODULE_ENABLE_LDAP=TRUE 20-php-fpm/PHP_MODULE_ENABLE_GNUPG=TRUE"
+RUN php-ext install core
+```
+
+Or install a single module directly on top of the core image:
+
+```dockerfile
+FROM nfrastack/nginx-php-fpm:8.5-alpine-core
+RUN php-ext install gnupg
+```
+
+Build dependencies are installed and removed in the same layer. Only the requested extension, its ini file, and its runtime libraries remain.
+
+For casual users who do not build downstream images, set `PHP_MODULE_AUTO_INSTALL=TRUE` together with the desired `PHP_MODULE_ENABLE_*` switches. Missing modules are then compiled during container initialization. This is default `false` because it requires network access and can add several minutes to startup.
+
 #### Enabling / Disabling Specific Modules
 
-Enable extensions by using the PHP extension name ie redis as `PHP_MODULE_ENABLE_REDIS=TRUE`. Core extensions are enabled by default are:
+Enable an already built extension with `PHP_MODULE_ENABLE_REDIS=TRUE`, or disable one with `PHP_MODULE_ENABLE_GD=FALSE`. If an enabled module was not built and auto install is disabled, initialization fails with a clear error instead of silently ignoring it. Use `PHP_KITCHENSINK=TRUE` to enable every module present in the image.
 
-| Parameter                     | Default |
-| ----------------------------- | ------- |
-| `PHP_MODULE_ENABLE_APCU`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_BCMATH`    | `TRUE`  |
-| `PHP_MODULE_ENABLE_BZ2`       | `TRUE`  |
-| `PHP_MODULE_ENABLE_CTYPE`     | `TRUE`  |
-| `PHP_MODULE_ENABLE_CURL`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_DOM`       | `TRUE`  |
-| `PHP_MODULE_ENABLE_EXIF`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_FILEINFO`  | `TRUE`  |
-| `PHP_MODULE_ENABLE_GD`        | `TRUE`  |
-| `PHP_MODULE_ENABLE_ICONV`     | `TRUE`  |
-| `PHP_MODULE_ENABLE_IMAP`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_INTL`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_JSON`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_MBSTRING`  | `TRUE`  |
-| `PHP_MODULE_ENABLE_MYSQLI`    | `TRUE`  |
-| `PHP_MODULE_ENABLE_MYSQLND`   | `TRUE`  |
-| `PHP_MODULE_ENABLE_OPCACHE`   | `TRUE`  |
-| `PHP_MODULE_ENABLE_OPENSSL`   | `TRUE`  |
-| `PHP_MODULE_ENABLE_PDO`       | `TRUE`  |
-| `PHP_MODULE_ENABLE_PDO_MYSQL` | `TRUE`  |
-| `PHP_MODULE_ENABLE_PGSQL`     | `TRUE`  |
-| `PHP_MODULE_ENABLE_PHAR`      | `TRUE`  |
-| `PHP_MODULE_ENABLE_SESSION`   | `TRUE`  |
-| `PHP_MODULE_ENABLE_SIMPLEXML` | `TRUE`  |
-| `PHP_MODULE_ENABLE_TOKENIZER` | `TRUE`  |
-| `PHP_MODULE_ENABLE_XML`       | `TRUE`  |
-| `PHP_MODULE_ENABLE_XMLREADER` | `TRUE`  |
-| `PHP_MODULE_ENABLE_XMLWRITER` | `TRUE`  |
+Bundled extensions are compiled shared. The core module set is enabled by default: `apcu`, `bcmath`, `bz2`, `ctype`, `curl`, `dom`, `exif`, `fileinfo`, `filter`, `gd`, `iconv`, `imap`, `intl`, `json`, `mbstring`, `mysqli`, `opcache`, `openssl`, `pcntl`, `pdo`, `pdo_mysql`, `pdo_pgsql`, `pdo_sqlite`, `pgsql`, `phar`, `posix`, `session`, `simplexml`, `sockets`, `sodium`, `sqlite3`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `xsl`, `zip`, `zlib`.
 
-To enable all modules in image use `PHP_KITCHENSINK=TRUE`. Head inside the image and see what extensions are available by typing `php-ext list all`
+Optional modules are **not** built into the image. The `PHP_MODULE_ENABLE_<NAME>` variables below only toggle extensions that are already present (or trigger a build when `PHP_MODULE_AUTO_INSTALL=TRUE`). If a downstream image needs one of them, enable it in its build `BUILD_ENV` and run `php-ext install core`, or use `RUN php-ext install <module>`:
+`igbinary`, `msgpack`, `redis`, `imagick`, `memcached`, `xdebug`, `gnupg`, `ldap`.
+
+Built-in PHP facilities such as JSON and mysqlnd do not have independent `.so` files. OPcache is built into the engine on PHP 8.5+ and is a shared module on older versions.
+
+| Parameter | Default |
+| --- | --- |
+| `PHP_MODULE_AUTO_INSTALL` | `FALSE` |
+| `PHP_MODULE_ENABLE_IGBINARY` | `FALSE` |
+| `PHP_MODULE_ENABLE_MSGPACK` | `FALSE` |
+| `PHP_MODULE_ENABLE_REDIS` | `FALSE` |
+| `PHP_MODULE_ENABLE_IMAGICK` | `FALSE` |
+| `PHP_MODULE_ENABLE_MEMCACHED` | `FALSE` |
+| `PHP_MODULE_ENABLE_XDEBUG` | `FALSE` |
+| `PHP_MODULE_ENABLE_GNUPG` | `FALSE` |
+| `PHP_MODULE_ENABLE_LDAP` | `FALSE` |
+
+To see what is actually available, run `php-ext list all` inside the image. To inspect the dependency plan before building, run `nfx php-plan --registry /container/data/php/modules.yaml --modules 'redis xdebug' --php-version 8.5`.
 
 ###### APCu Options
 
@@ -311,7 +341,7 @@ To enable all modules in image use `PHP_KITCHENSINK=TRUE`. Head inside the image
 
 ###### XDebug Options
 
-To enable XDebug set `PHP_MODULE_ENABLE_XDEBUG=TRUE`. Visit the [PHP XDebug Documentation](https://xdebug.org/docs/all_settings#remote_connect_back) to understand what these options mean.
+To enable XDebug, include `xdebug` in `PHP_BUILD_MODULES` when building the image, then set `PHP_MODULE_ENABLE_XDEBUG=TRUE`. Visit the [PHP XDebug Documentation](https://xdebug.org/docs/all_settings#remote_connect_back) to understand what these options mean.
 If you debug a PHP project in PHPStorm, you need to set server name using `PHP_IDE_CONFIG` to the same value as set in PHPStorm. Usual value is localhost, i.e. `PHP_IDE_CONFIG="serverName=localhost"`.
 
 For Xdebug 2 (php <= 7.1) you should set:

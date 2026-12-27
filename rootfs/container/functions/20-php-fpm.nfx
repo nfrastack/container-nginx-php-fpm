@@ -1,0 +1,798 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+[func.phpfpm_configure]
+[func.phpfpm_configure.body.bootstrap]
+op = call
+func = phpfpm_bootstrap
+
+[func.phpfpm_configure.body.server]
+op = call
+func = phpfpm_server_configure
+
+[func.phpfpm_configure.body.envvars]
+op = call
+func = phpfpm_server_configure_environment_variables
+
+[func.phpfpm_configure.body.logging]
+op = call
+func = phpfpm_server_configure_logging
+
+[func.phpfpm_configure.body.modules]
+op = call
+func = phpfpm_server_configure_modules
+
+[func.phpfpm_configure.body.pools]
+op = loop
+from = scan:^PHPFPM_POOL_.*_LISTEN_TYPE$
+item = POOLVAR
+[func.phpfpm_configure.body.pools.body.setup]
+op = call
+func = phpfpm_pool_setup
+
+[func.phpfpm_configure.body.post]
+op = call
+func = phpfpm_post_init
+
+[func.phpfpm_configure.body.sites]
+op = call
+func = phpfpm_nginx_site_configure
+
+[func.phpfpm_bootstrap]
+[if:file:/etc/alpine-release=exists]
+[func.phpfpm_bootstrap.body.alpine]
+op = loop
+from = dirs:/etc/php*
+item = PHPDIR
+[func.phpfpm_bootstrap.body.alpine.body.set]
+op = env
+set = php_prefix=${PHPDIR}/
+set = php_root=${PHPDIR}/
+
+[if:file:/etc/debian_version=exists]
+[func.phpfpm_bootstrap.body.debian]
+op = loop
+from = dirs:/etc/php*
+item = PHPDIR
+[func.phpfpm_bootstrap.body.debian.body.set]
+op = env
+set = php_prefix=${PHPDIR}/
+set = php_root=${PHPDIR}/
+
+[func.phpfpm_server_configure]
+[func.phpfpm_server_configure.body.main]
+op = write_file
+file = ${php_prefix%/}/php-fpm.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = include = ${php_prefix%/}/php-fpm.d/logging.conf
+on-fail = exit
+
+[func.phpfpm_server_configure.body.pools-include]
+op = write_file
+file = ${php_prefix%/}/php-fpm.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/pools.d/*.conf
+on-fail = warn
+
+[func.phpfpm_server_configure.body.phpini-memory]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = PHP
+key = memory_limit
+value = ${PHP_MEMORY_LIMIT}
+on-fail = warn
+
+[func.phpfpm_server_configure.body.phpini-exec]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = PHP
+key = max_execution_time
+value = ${PHP_TIMEOUT}
+on-fail = warn
+
+[func.phpfpm_server_configure.body.phpini-input]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = PHP
+key = max_input_time
+value = ${PHP_TIMEOUT}
+on-fail = warn
+
+[func.phpfpm_server_configure.body.phpini-socket]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = PHP
+key = default_socket_timeout
+value = ${PHP_TIMEOUT}
+on-fail = warn
+
+[func.phpfpm_server_configure.body.phpini-post]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = PHP
+key = post_max_size
+value = ${PHP_UPLOAD_MAX_SIZE}
+on-fail = warn
+
+[func.phpfpm_server_configure.body.phpini-upload]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = PHP
+key = upload_max_filesize
+value = ${PHP_UPLOAD_MAX_SIZE}
+on-fail = warn
+
+[func.phpfpm_server_configure.body.smtp]
+op = call
+func = phpfpm_server_configure_smtp
+
+[func.phpfpm_server_configure.body.progress]
+op = call
+func = phpfpm_server_configure_session_upload_progress
+
+[func.phpfpm_server_configure.body.tz]
+op = call
+func = phpfpm_server_configure_timezone
+
+[func.phpfpm_server_configure_environment_variables]
+[func.phpfpm_server_configure_environment_variables.body.scan]
+op = loop
+from = scan:^PHPFPM_ENV_
+item = ENVVAR
+[func.phpfpm_server_configure_environment_variables.body.scan.body.write]
+op = write_file
+file = ${php_prefix%/}/environment/${ENVVAR#PHPFPM_ENV_}
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = env[${ENVVAR#PHPFPM_ENV_}] = ${${ENVVAR}}
+on-fail = warn
+
+[func.phpfpm_server_configure_logging]
+[func.phpfpm_server_configure_logging.body.dirs]
+op = create_folder
+path = ${php_prefix%/}/php-fpm.d,${PHPFPM_LOG_ERROR_PATH}
+owner = ${PHPFPM_USER}:${PHPFPM_GROUP}
+mode = 755
+on-fail = exit
+
+[func.phpfpm_server_configure_logging.body.touch]
+op = touch
+file = ${PHPFPM_LOG_ERROR_PATH%/}/${PHPFPM_LOG_ERROR_FILE}
+on-fail = warn
+
+[func.phpfpm_server_configure_logging.body.chown]
+op = exec
+command = chown -R ${PHPFPM_USER}:${PHPFPM_GROUP} ${PHPFPM_LOG_ERROR_PATH%/}
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_server_configure_logging.body.conf]
+op = write_file
+file = ${php_prefix%/}/php-fpm.d/logging.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = error_log = ${PHPFPM_LOG_ERROR_PATH%/}/${PHPFPM_LOG_ERROR_FILE}
+text = log_level = ${PHPFPM_LOG_LEVEL}
+text = log_limit = ${PHPFPM_LOG_LIMIT}
+on-fail = exit
+
+[func.phpfpm_server_configure_modules]
+[func.phpfpm_server_configure_modules.body.apc]
+op = call
+func = phpfpm_server_module_apc
+
+[func.phpfpm_server_configure_modules.body.opcache]
+op = call
+func = phpfpm_server_module_opcache
+
+[func.phpfpm_server_configure_modules.body.xdebug]
+op = call
+func = phpfpm_server_module_xdebug
+
+[func.phpfpm_server_module_apc]
+[if:${PHP_MODULE_APC_SHM_SIZE}=0]
+[func.phpfpm_server_module_apc.body.disable]
+op = exec
+command = sed -i -e "s#apc.enabled=1#apc.enabled=0#g" /container/data/php-fpm/conf.available/apcu.ini
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_server_module_apc.body.size]
+op = exec
+command = sed -i -e "s#apc.shm_size=.*#apc.shm_size=${PHP_MODULE_APC_SHM_SIZE}#g" -e "s#apc.ttl=.*#apc.ttl=${PHP_MODULE_APC_TTL}#g" /container/data/php-fpm/conf.available/apcu.ini
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_server_module_opcache]
+[func.phpfpm_server_module_opcache.body.strip-zend-builtin]
+op = loop
+from = dirs:/usr/local/lib/php/extensions/*
+item = _opcache_extdir
+
+[func.phpfpm_server_module_opcache.body.strip-zend-builtin.body.no-shared-so]
+[if:file:${_opcache_extdir}/opcache.so=missing]
+op = exec
+command = sed -i -e "/^zend_extension=opcache.so$/d" /container/data/php-fpm/conf.available/opcache.ini
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_server_module_opcache.body.disable]
+[if:${PHP_MODULE_OPCACHE_MEM_SIZE}=0]
+op = exec
+command = sed -i -e "s|opcache.enable=1|opcache.enable=0|g" -e "s|opcache.enable_cli=1|opcache.enable_cli=0|g" /container/data/php-fpm/conf.available/opcache.ini
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_server_module_opcache.body.tune]
+[if:${PHP_MODULE_OPCACHE_MEM_SIZE}!=0]
+op = exec
+command = sed -i -e "s#opcache.interned_strings_buffer=.*#opcache.interned_strings_buffer=${PHP_MODULE_OPCACHE_INTERNED_STRINGS_BUFFER}#g" -e "s#opcache.max_accelerated_files=.*#opcache.max_accelerated_files=${PHP_MODULE_OPCACHE_MAX_ACCELERATED_FILES}#g" -e "s#opcache.max_file_size=.*#opcache.max_file_size=${PHP_MODULE_OPCACHE_MAX_FILE_SIZE}#g" -e "s#opcache.max_wasted_percentage=.*#opcache.max_wasted_percentage=${PHP_MODULE_OPCACHE_MAX_WASTED_PERCENTAGE}#g" -e "s#opcache.memory_consumption=.*#opcache.memory_consumption=${PHP_MODULE_OPCACHE_MEM_SIZE}#g" -e "s#opcache.optimization_level=.*#opcache.optimization_level=${PHP_MODULE_OPCACHE_OPTIMIZATION_LEVEL}#g" -e "s#opcache.revalidate_freq=.*#opcache.revalidate_freq=${PHP_MODULE_OPCACHE_REVALIDATE_FREQ}#g" -e "s#opcache.save_comments=.*#opcache.save_comments=${PHP_MODULE_OPCACHE_SAVE_COMMENTS}#g" -e "s#opcache.validate_timestamps=.*#opcache.validate_timestamps=${PHP_MODULE_OPCACHE_VALIDATE_TIMESTAMPS}#g" -e "s#opcache.jit_buffer_size=.*#opcache.jit_buffer_size=${PHP_MODULE_OPCACHE_JIT_BUFFER_SIZE}#g" -e "s#opcache.jit=.*#opcache.jit=${PHP_MODULE_OPCACHE_JIT_MODE}#g" /container/data/php-fpm/conf.available/opcache.ini
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_server_module_xdebug]
+[if:${PHP_MODULE_ENABLE_XDEBUG,,}=true]
+[func.phpfpm_server_module_xdebug.body.dir]
+op = create_folder
+path = ${PHP_MODULE_XDEBUG_PROFILER_PATH}
+owner = ${PHPFPM_USER}:${PHPFPM_GROUP}
+mode = 755
+on-fail = warn
+
+[func.phpfpm_server_module_xdebug.body.ini]
+[if:${PHP_MODULE_ENABLE_XDEBUG,,}=true]
+op = write_file
+file = ${php_prefix%/}/conf.available/xdebug.ini
+owner = root:${PHPFPM_GROUP}
+mode = 0644
+text = ;priority=05
+text = zend_extension=xdebug.so
+text = xdebug.output_dir = ${PHP_MODULE_XDEBUG_PROFILER_PATH}
+text = xdebug.mode = ${PHP_MODULE_XDEBUG_MODE}
+on-fail = warn
+
+[func.phpfpm_server_configure_pools]
+[func.phpfpm_server_configure_pools.body.scan]
+op = loop
+from = scan:^PHPFPM_POOL_.*_LISTEN_TYPE$
+item = POOLVAR
+[func.phpfpm_server_configure_pools.body.scan.body.each]
+op = message
+level = notice
+text = POOL-LOOP-FOUND-${POOLVAR}
+
+[func.phpfpm_server_configure_pools.body.scan.body.each2]
+op = call
+func = phpfpm_pool_setup
+
+[func.phpfpm_pool_setup]
+[func.phpfpm_pool_setup.body.name]
+op = env
+set = POOL=${POOLVAR#PHPFPM_POOL_}
+set = POOL=${POOL%_LISTEN_TYPE}
+
+[func.phpfpm_pool_setup.body.resolve-type]
+op = env
+set = _pool_listen_type=${PHPFPM_POOL_${POOL}_LISTEN_TYPE:-${PHPFPM_POOL_DEFAULT_LISTEN_TYPE:-unix}}
+
+[func.phpfpm_pool_setup.body.mkdir]
+op = create_folder
+path = ${php_prefix%/}/pools.d/${POOL,,}
+owner = root:${PHPFPM_GROUP}
+mode = 755
+on-fail = exit
+
+[func.phpfpm_pool_setup.body.header]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = [${POOL,,}]
+text = user = ${PHPFPM_USER}
+text = group = ${PHPFPM_GROUP}
+on-fail = exit
+
+[func.phpfpm_pool_setup.body.listener]
+op = call
+func = phpfpm_pool_listener
+
+[func.phpfpm_pool_setup.body.log]
+op = call
+func = phpfpm_pool_log
+
+[func.phpfpm_pool_setup.body.pm]
+op = call
+func = phpfpm_pool_processmanagement
+
+[func.phpfpm_pool_setup.body.settings]
+op = call
+func = phpfpm_pool_settings
+
+[func.phpfpm_pool_setup.body.env]
+op = call
+func = phpfpm_pool_environment
+
+[func.phpfpm_pool_setup.body.override]
+op = call
+func = phpfpm_pool_override
+
+[func.phpfpm_pool_setup.body.includes]
+op = call
+func = phpfpm_pool_includes
+
+[func.phpfpm_pool_setup.body.upstream]
+op = call
+func = phpfpm_nginx_upstream
+
+[func.phpfpm_pool_listener]
+[func.phpfpm_pool_listener.body.tcp-vars]
+[if:${_pool_listen_type,,}=tcp]
+op = env
+set = _pool_listen_tcp_ip=${PHPFPM_POOL_${POOL}_LISTEN_TCP_IP:-127.0.0.1}
+set = _pool_listen_tcp_port=${PHPFPM_POOL_${POOL}_LISTEN_TCP_PORT:-9000}
+set = _pool_listen_tcp_allowed=${PHPFPM_POOL_${POOL}_LISTEN_TCP_IP_ALLOWED:-127.0.0.1}
+
+[func.phpfpm_pool_listener.body.tcp-conf]
+[if:${_pool_listen_type,,}=tcp]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}/listener.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = listen = ${_pool_listen_tcp_ip}:${_pool_listen_tcp_port}
+text = listen.allowed_clients = ${_pool_listen_tcp_allowed}
+on-fail = exit
+
+[func.phpfpm_pool_listener.body.unix-vars]
+[if:${_pool_listen_type,,}=unix]
+[if:${_pool_listen_type,,}=both]
+op = env
+set = _pool_listen_unix_socket=${PHPFPM_POOL_${POOL}_LISTEN_UNIX_SOCKET:-/run/php-fpm/${POOL,,}.sock}
+set = _pool_listen_unix_user=${PHPFPM_POOL_${POOL}_LISTEN_UNIX_USER:-${PHPFPM_USER}}
+set = _pool_listen_unix_group=${PHPFPM_POOL_${POOL}_LISTEN_UNIX_GROUP:-${PHPFPM_GROUP}}
+
+[func.phpfpm_pool_listener.body.unix-dir]
+[if:${_pool_listen_type,,}=unix]
+[if:${_pool_listen_type,,}=both]
+op = create_folder
+path = /var/lib/php-fpm/run
+owner = ${PHPFPM_USER}:${PHPFPM_GROUP}
+mode = 755
+on-fail = exit
+
+[func.phpfpm_pool_listener.body.unix-conf]
+[if:${_pool_listen_type,,}=unix]
+[if:${_pool_listen_type,,}=both]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}/listener.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = listen = ${_pool_listen_unix_socket}
+text = listen.owner = ${_pool_listen_unix_user}
+text = listen.group = ${_pool_listen_unix_group}
+on-fail = exit
+
+[func.phpfpm_pool_listener.body.include]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/pools.d/${POOL,,}/listener.conf
+on-fail = warn
+
+[func.phpfpm_pool_log]
+[func.phpfpm_pool_log.body.resolve]
+op = env
+set = _pool_enable_log=${PHPFPM_POOL_${POOL}_ENABLE_LOG:-${PHPFPM_POOL_DEFAULT_ENABLE_LOG:-false}}
+
+[func.phpfpm_pool_log.body.dir]
+[if:${_pool_enable_log,,}=true]
+op = env
+set = _pool_log_path=${PHPFPM_POOL_${POOL}_LOG_PATH:-${PHPFPM_LOG_ERROR_PATH}}
+set = _pool_log_file=${PHPFPM_POOL_${POOL}_LOG_ACCESS_FILE:-${POOL,,}-access.log}
+
+[func.phpfpm_pool_log.body.mkdir]
+[if:${_pool_enable_log,,}=true]
+op = create_folder
+path = ${_pool_log_path}
+owner = ${PHPFPM_USER}:${PHPFPM_GROUP}
+mode = 755
+on-fail = warn
+
+[func.phpfpm_pool_log.body.conf]
+[if:${_pool_enable_log,,}=true]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}/log.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = access.log = ${_pool_log_path%/}/${_pool_log_file}
+on-fail = warn
+
+[func.phpfpm_pool_log.body.include]
+[if:${_pool_enable_log,,}=true]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/pools.d/${POOL,,}/log.conf
+on-fail = warn
+
+[func.phpfpm_pool_processmanagement]
+[func.phpfpm_pool_processmanagement.body.resolve]
+op = env
+set = _pm=${PHPFPM_POOL_${POOL}_PROCESS_MANAGER:-${PHPFPM_POOL_DEFAULT_PROCESS_MANAGER:-dynamic}}
+set = _pm_max_children=${PHPFPM_POOL_${POOL}_MAX_CHILDREN:-${PHPFPM_POOL_DEFAULT_MAX_CHILDREN:-5}}
+set = _pm_start=${PHPFPM_POOL_${POOL}_START_SERVERS:-${PHPFPM_POOL_DEFAULT_START_SERVERS:-2}}
+set = _pm_min=${PHPFPM_POOL_${POOL}_MIN_SPARE_SERVERS:-${PHPFPM_POOL_DEFAULT_MIN_SPARE_SERVERS:-1}}
+set = _pm_max=${PHPFPM_POOL_${POOL}_MAX_SPARE_SERVERS:-${PHPFPM_POOL_DEFAULT_MAX_SPARE_SERVERS:-3}}
+set = _pm_max_req=${PHPFPM_POOL_${POOL}_MAX_REQUESTS:-${PHPFPM_POOL_DEFAULT_MAX_REQUESTS:-500}}
+
+[func.phpfpm_pool_processmanagement.body.conf]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}/pm.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = pm = ${_pm}
+text = pm.max_children = ${_pm_max_children}
+text = pm.start_servers = ${_pm_start}
+text = pm.min_spare_servers = ${_pm_min}
+text = pm.max_spare_servers = ${_pm_max}
+text = pm.max_requests = ${_pm_max_req}
+on-fail = exit
+
+[func.phpfpm_pool_processmanagement.body.include]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/pools.d/${POOL,,}/pm.conf
+on-fail = warn
+
+[func.phpfpm_pool_settings]
+[func.phpfpm_pool_settings.body.resolve]
+op = env
+set = _mem=${PHPFPM_POOL_${POOL}_MEMORY_LIMIT:-${PHP_MEMORY_LIMIT}}
+set = _timeout=${PHPFPM_POOL_${POOL}_TIMEOUT:-${PHP_TIMEOUT}}
+set = _upload=${PHPFPM_POOL_${POOL}_UPLOAD_MAX_SIZE:-${PHP_UPLOAD_MAX_SIZE}}
+set = _post=${PHPFPM_POOL_${POOL}_POST_MAX_SIZE:-${PHP_UPLOAD_MAX_SIZE}}
+
+[func.phpfpm_pool_settings.body.conf]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}/settings.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = php_admin_value[max_execution_time] = ${_timeout}
+text = php_admin_value[memory_limit] = ${_mem}
+text = php_admin_value[post_max_size] = ${_post}
+text = php_admin_value[upload_max_filesize] = ${_upload}
+text = catch_workers_output = yes
+on-fail = exit
+
+[func.phpfpm_pool_settings.body.include]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/pools.d/${POOL,,}/settings.conf
+on-fail = warn
+
+[func.phpfpm_pool_environment]
+[func.phpfpm_pool_environment.body.resolve]
+op = env
+set = _pool_env=${PHPFPM_POOL_${POOL}_ENV:-}
+
+[func.phpfpm_pool_environment.body.loop]
+[if:_pool_env=?*]
+op = loop
+from = list:${_pool_env}
+item = ENVNAME
+[func.phpfpm_pool_environment.body.loop.body.include]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/environment/${ENVNAME}
+on-fail = warn
+
+[func.phpfpm_pool_override]
+[if:file:/override/php-fpm/pool/${POOL,,}=exists]
+[func.phpfpm_pool_override.body.conf]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}/override.conf
+owner = root:${PHPFPM_GROUP}
+mode = 0640
+text = include = /override/php-fpm/pool/${POOL,,}/*.conf
+on-fail = warn
+
+[func.phpfpm_pool_override.body.include]
+[if:file:/override/php-fpm/pool/${POOL,,}=exists]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${php_prefix%/}/pools.d/${POOL,,}/override.conf
+on-fail = warn
+
+[func.phpfpm_pool_includes]
+[func.phpfpm_pool_includes.body.resolve]
+op = env
+set = _pool_includes=${PHPFPM_POOL_${POOL}_INCLUDES:-}
+
+[func.phpfpm_pool_includes.body.loop]
+[if:_pool_includes=?*]
+op = loop
+from = list:${_pool_includes}
+item = INC
+[func.phpfpm_pool_includes.body.loop.body.include]
+op = write_file
+file = ${php_prefix%/}/pools.d/${POOL,,}.conf
+owner = root:${PHPFPM_GROUP}
+append = true
+text = include = ${INC}
+on-fail = warn
+
+[func.phpfpm_nginx_upstream]
+[func.phpfpm_nginx_upstream.body.dir]
+op = create_folder
+path = ${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/php-fpm,${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/upstream
+owner = ${NGINX_USER}:${NGINX_GROUP}
+mode = 755
+on-fail = warn
+
+[func.phpfpm_nginx_upstream.body.fastcgi]
+op = write_file
+file = ${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/php-fpm/${POOL,,}.conf
+owner = ${NGINX_USER}:${NGINX_GROUP}
+mode = 0644
+text = fastcgi_pass phpfpm-${POOL,,}-upstream;
+text = fastcgi_read_timeout ${_pool_max_execution_time:-300};
+text = fastcgi_send_timeout ${_pool_max_execution_time:-300};
+on-fail = warn
+
+[func.phpfpm_nginx_upstream.body.listen-default]
+op = env
+set = _pool_upstream_server=unix:${_pool_listen_unix_socket}
+
+[func.phpfpm_nginx_upstream.body.listen-tcp]
+[if:${_pool_listen_type,,}=tcp]
+op = env
+set = _pool_upstream_server=${_pool_listen_tcp_ip}:${_pool_listen_tcp_port}
+
+[func.phpfpm_nginx_upstream.body.upstream]
+op = write_file
+file = ${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/upstream/upstream-phpfpm-${POOL,,}.conf
+owner = ${NGINX_USER}:${NGINX_GROUP}
+mode = 0644
+text = upstream phpfpm-${POOL,,}-upstream {
+text =     server ${_pool_upstream_server};
+text = }
+on-fail = warn
+
+[func.phpfpm_nginx_hide_header]
+[if:${PHP_HIDE_X_POWERED_BY,,}=true]
+[func.phpfpm_nginx_hide_header.body.copy]
+op = exec
+command = cp -a /container/data/nginx/templates/server/http-fastcgi_hide_header_xpowered.template ${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/http/headers-php.conf
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_post_init]
+[func.phpfpm_post_init.body.cli-phpini]
+op = exec
+command = cp -aR /container/data/php-fpm/cli/php.ini ${php_prefix%/}/
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_post_init.body.conf-available]
+op = exec
+command = cp -aR /container/data/php-fpm/conf.available/. ${php_prefix%/}/conf.available/
+timeout = 30s
+on-fail = warn
+
+[func.phpfpm_post_init.body.perms-chmod]
+op = exec
+command = chmod -R 0750 ${php_prefix}
+timeout = 60s
+on-fail = warn
+
+[func.phpfpm_post_init.body.perms-chown]
+op = exec
+command = chown -R root:${PHPFPM_GROUP} ${php_prefix}
+timeout = 60s
+on-fail = warn
+
+[func.phpfpm_post_init.body.modules-enable]
+op = exec
+quiet = true
+command = php-ext enable core
+timeout = 300s
+on-fail = warn
+
+[func.phpfpm_post_init.body.modules-runtime-install-warn]
+[if:PHP_RUNTIME_INSTALL=true]
+op = message
+level = warn
+text = PHP_RUNTIME_INSTALL=TRUE builds missing PHP modules at runtime - needs network and temporary build tooling and slows container start. Prefer enabling modules at image build (PHP_MODULE_ENABLE_* with php-ext install core in the Dockerfile).
+
+[func.phpfpm_post_init.body.modules-runtime-install]
+[if:PHP_RUNTIME_INSTALL=true]
+op = exec
+quiet = true
+command = php-ext install core
+timeout = 900s
+on-fail = warn
+
+[func.phpfpm_server_configure_smtp]
+[if:${CONTAINER_ENABLE_MESSAGING,,}=true]
+[func.phpfpm_server_configure_smtp.body.ini]
+op = write_file
+file = ${php_prefix%/}/conf.d/99-smtp.ini
+owner = root:${PHPFPM_GROUP}
+mode = 0644
+text = sendmail_path="/usr/bin/msmtp -C /etc/msmtprc -t "
+on-fail = warn
+
+[func.phpfpm_server_configure_session_upload_progress]
+[func.phpfpm_server_configure_session_upload_progress.body.resolve]
+op = env
+set = _upp=Off
+[if:${PHP_SESSION_UPLOAD_PROGRESS_ENABLED,,}=true]
+[func.phpfpm_server_configure_session_upload_progress.body.on]
+op = env
+set = _upp=On
+
+[func.phpfpm_server_configure_session_upload_progress.body.ini]
+op = ini
+file = /container/data/php-fpm/cli/php.ini
+section = Session
+key = session.upload_progress.enabled
+value = ${_upp}
+on-fail = warn
+
+[func.phpfpm_server_configure_timezone]
+[func.phpfpm_server_configure_timezone.body.ini]
+op = write_file
+file = ${php_prefix%/}/conf.d/99-timezone.ini
+owner = root:${PHPFPM_GROUP}
+mode = 0644
+text = date.timezone=${TIMEZONE:-Etc/GMT}
+on-fail = warn
+
+[func.phpfpm_nginx_site_configure]
+[if:${NGINX_ENABLE_APPLICATION_CONFIGURATION,,}=true]
+
+[func.phpfpm_nginx_site_configure.body.scan]
+op = loop
+from = files:${NGINX_CONFIG_PATH%/}/sites.enabled/*.conf
+item = SITE_CONF
+
+[func.phpfpm_nginx_site_configure.body.scan.body.site]
+op = env
+set = SITE=${SITE_CONF##*/}
+set = SITE=${SITE%.conf}
+set = SITE_UPPER=${SITE^^}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.upstream-site]
+op = env
+set = UPSTREAM=${NGINX_SITE_${SITE_UPPER}_PHP_UPSTREAM}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.upstream-global]
+[if:UPSTREAM=]
+op = env
+set = UPSTREAM=${NGINX_PHP_UPSTREAM}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.upstream-default]
+[if:UPSTREAM=]
+op = env
+set = UPSTREAM=default
+
+[func.phpfpm_nginx_site_configure.body.scan.body.upstream-conf]
+op = env
+set = UPSTREAM_CONF=${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/php-fpm/${UPSTREAM,,}.conf
+
+[func.phpfpm_nginx_site_configure.body.scan.body.link]
+[if:file:${UPSTREAM_CONF}=exists]
+op = symlink
+src = ${UPSTREAM_CONF}
+dest = ${NGINX_CONFIG_PATH%/}/${NGINX_CONFIG_FILE}.d/php-fpm/php-fpm.conf
+on-fail = warn
+
+[func.phpfpm_nginx_site_configure.body.scan.body.index]
+op = env
+set = INDEX_FILE=${NGINX_SITE_${SITE_UPPER}_INDEX_FILE}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.index-global]
+[if:INDEX_FILE=]
+op = env
+set = INDEX_FILE=${NGINX_INDEX_FILE}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.index-default]
+[if:INDEX_FILE=]
+op = env
+set = INDEX_FILE=index.php
+
+[func.phpfpm_nginx_site_configure.body.scan.body.index-first]
+op = env
+set = php_index_file=${INDEX_FILE%%,*}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.fcgi]
+[if:file:${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/fastcgi_params=missing]
+op = render_template
+src = /container/data/nginx/params/fastcgi_params
+dest = ${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/fastcgi_params
+on-fail = warn
+
+[func.phpfpm_nginx_site_configure.body.scan.body.php-block]
+[if:file:${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/location/20-php_block.conf=missing]
+op = write_file
+file = ${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/location/20-php_block.conf
+owner = ${NGINX_USER}:${NGINX_GROUP}
+mode = 0644
+text = location ~ [^/]\.php(/|$) {
+text =     try_files $$fastcgi_script_name =404;
+text =     include ${UPSTREAM_CONF};
+text =     fastcgi_split_path_info ^(.+\.php)(/.+)$;
+text =     fastcgi_index ${php_index_file};
+text =     include ${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/fastcgi_params;
+text = }
+on-fail = warn
+
+[func.phpfpm_nginx_site_configure.body.scan.body.php-upstream]
+op = env
+set = php_upstream=include ${UPSTREAM_CONF}
+
+[func.phpfpm_nginx_site_configure.body.scan.body.fastcgi-params]
+op = env
+set = fastcgi_params=include ${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/fastcgi_params
+
+[func.phpfpm_nginx_site_configure.body.scan.body.placeholders]
+op = lоop
+from = files:${NGINX_CONFIG_PATH%/}/sites.enabled/${SITE}/*/*
+item = TMPL_FILE
+
+[func.phpfpm_nginx_site_configure.body.scan.body.placeholders.body.update]
+op = update_template
+files = ${TMPL_FILE}
+vars = php_index_file,php_upstream,fastcgi_params
+on-fail = warn
+
+[func.phpfpm_nginx_site_configure.body.hide]
+op = call
+func = phpfpm_nginx_hide_header
+
+[func.phpfpm_disable]
+[func.phpfpm_disable.body.stop-fpm]
+[if:ENABLE_PHP_FPM=false]
+op = service_stop
+name = 20-php-fpm
+
+[func.phpfpm_disable.body.mode-nginx-standalone]
+[if:${PHPFPM_CONTAINER_MODE,,}=nginx]
+op = service_stop
+name = 20-php-fpm
+
+[func.phpfpm_disable.body.mode-fpm-standalone]
+[if:${PHPFPM_CONTAINER_MODE,,}=php-fpm]
+op = service_stop
+name = 10-nginx
+
+[func.phpfpm_disable.body.cleanup-logrotate]
+[if:ENABLE_PHP_FPM=false]
+op = exec
+command = rm -rf /container/logrotate/php-fpm* /etc/logrotate.d/php-fpm*
+timeout = 30s
+on-fail = warn
+[func.phpfpm_disable.body.cleanup-fluent]
+[if:ENABLE_PHP_FPM=false]
+op = exec
+command = rm -rf /etc/fluent-bit/conf.d/php*
+timeout = 30s
+on-fail = warn
+[func.phpfpm_disable.body.cleanup-zabbix]
+[if:ENABLE_PHP_FPM=false]
+op = exec
+command = rm -rf /etc/zabbix/*/php*.conf
+timeout = 30s
+on-fail = warn

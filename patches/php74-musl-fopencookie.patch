@@ -1,0 +1,22 @@
+--- a/main/streams/cast.c
++++ b/main/streams/cast.c
+@@ -114,10 +114,15 @@
+ 	return 0;
+ }
+ # else
+-static int stream_cookie_seeker(void *cookie, zend_off_t position, int whence)
+-{
+-
+-	return php_stream_seek((php_stream *)cookie, position, whence);
++static int stream_cookie_seeker(void *cookie, off_t *position, int whence)
++{
++
++	*position = php_stream_seek((php_stream *)cookie, (zend_off_t)*position, whence);
++
++	if (*position == -1) {
++		return -1;
++	}
++	return 0;
+ }
+ # endif
+ 

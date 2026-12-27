@@ -1,3 +1,14 @@
+/php-tools
+/bin/
+/nfx/plugins/nginx-php-fpm/php-tools/php-tools
+*.test
+*.out
+
+.direnv/
+result
+result-*
+
 /build-assets/*
 !/build-assets/.empty
-
+**/bin/php-tools
+/result/

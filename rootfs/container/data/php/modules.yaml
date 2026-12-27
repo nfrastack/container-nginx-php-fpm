@@ -1,0 +1,678 @@
+version: 1
+php_versions:
+  "8.6": {version: "8.6.0", sha256: "62337dccde3d9fcc39797d4529f42637613036eaf3875353c206874e5813a3c1"}
+  "8.5": {version: "8.5.13", sha256: "3aeb20a7e667e197929747f76047409196f91f0172357439319cba344df8b3e1"}
+  "8.4": {version: "8.4.28", sha256: "deffc88c60fcfb99f683a9f6689e9c91cf41b7cba50bd5f01a232a98c27f2cd4"}
+  "8.3": {version: "8.3.37", sha256: "cdd2ed867cb104ececff7c0292142c807c68a6b6da1b114ead4d586fba628a4f"}
+  "8.2": {version: "8.2.36", sha256: "c871dbdc1cd3d898e48632c8b5fcc73f1b0e1cbb15ef816579ced7f2ae1696a8"}
+  "8.1": {version: "8.1.34", sha256: "3c5b060ec8e0d5dd1d8237823f3161cc8bc5342aab3c46893eba9857759c4bfa"}
+  "8.0": {version: "8.0.30", sha256: "449d2048fcb20a314d8c218097c6d1047a9f1c5bb72aa54d5d3eba0a27a4c80c"}
+  "7.4": {version: "7.4.33", sha256: "5a2337996f07c8a097e03d46263b5c98d2c8e355227756351421003bea8f463e"}
+  "7.3": {version: "7.3.33", sha256: "9a369c32c6f52036b0a890f290327f148a1904ee66aa56e2c9a7546da6525ec8"}
+core_modules: [apcu, bcmath, bz2, ctype, curl, dom, exif, fileinfo, filter, gd, iconv, imap, intl, json, mbstring, mysqli, opcache, openssl, pcntl, pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, pgsql, phar, posix, session, simplexml, sockets, sodium, sqlite3, tokenizer, xml, xmlreader, xmlwriter, xsl, zip, zlib]
+full_modules: [bcmath, bz2, calendar, ctype, curl, dba, dom, enchant, exif, fileinfo, filter, ftp, gd, gettext, gmp, iconv, imap, intl, json, ldap, mbstring, mysqli, odbc, opcache, openssl, pcntl, pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, pgsql, phar, posix, session, shmop, simplexml, soap, sockets, sodium, sqlite3, sysvmsg, sysvsem, sysvshm, tokenizer, xml, xmlreader, xmlwriter, xsl, zip, zlib, apcu, redis, memcached, imagick]
+modules:
+  json:
+    kind: bundled
+    configure: "--enable-json=shared"
+    php: "<8.0"
+    buildable: true
+  bcmath:
+    kind: bundled
+    configure: "--enable-bcmath=shared"
+    buildable: true
+  bz2:
+    kind: bundled
+    configure: "--with-bz2=shared,/usr"
+    build_deps_alpine: [bzip2-dev]
+    build_deps_debian: [libbz2-dev]
+    run_deps_alpine: [bzip2]
+    run_deps_debian: [libbz2-1.0]
+    buildable: true
+  calendar:
+    kind: bundled
+    configure: "--enable-calendar=shared"
+    buildable: true
+  ctype:
+    kind: bundled
+    configure: "--enable-ctype=shared"
+    buildable: true
+  curl:
+    kind: bundled
+    configure: "--with-curl=shared,/usr"
+    build_deps_alpine: [curl-dev]
+    build_deps_debian: [libcurl4-openssl-dev]
+    run_deps_alpine: [curl]
+    run_deps_debian: [libcurl4t64]
+    buildable: true
+  dba:
+    kind: bundled
+    configure: "--enable-dba=shared"
+    buildable: true
+  dom:
+    kind: bundled
+    configure: "--enable-dom=shared"
+    build_deps_alpine: [libxml2-dev]
+    build_deps_debian: [libxml2-dev]
+    run_deps_alpine: [libxml2]
+    run_deps_debian: [libxml2]
+    buildable: true
+  # PHP <8.0 enchant ext needs enchant-1.x pkg-config/lib names and symbols
+  # that modern enchant-2 dropped; only build it on PHP >= 8.0.
+  enchant:
+    kind: bundled
+    configure: "--with-enchant=shared,/usr"
+    php: ">=8.0"
+    build_deps_alpine: [enchant2-dev]
+    build_deps_debian: [libenchant-2-dev]
+    run_deps_alpine: [enchant2]
+    run_deps_debian: [libenchant-2-2]
+    buildable: true
+  exif:
+    kind: bundled
+    configure: "--enable-exif=shared"
+    buildable: true
+  ffi:
+    kind: bundled
+    configure: "--with-ffi=shared"
+    build_deps_alpine: [libffi-dev]
+    build_deps_debian: [libffi-dev]
+    run_deps_alpine: [libffi]
+    run_deps_debian: [libffi8]
+    php: ">=7.4"
+    buildable: true
+  fileinfo:
+    kind: bundled
+    configure: "--enable-fileinfo=shared"
+    buildable: true
+  filter:
+    kind: bundled
+    configure: "--enable-filter=shared"
+    buildable: true
+  ftp:
+    kind: bundled
+    configure: "--enable-ftp=shared"
+    buildable: true
+  gd:
+    kind: bundled
+    configures:
+      ">=8.1": "--enable-gd=shared --with-external-gd --with-avif --with-webp --with-jpeg --with-freetype --with-xpm"
+      ">=7.4 <8.1": "--enable-gd=shared --with-webp --with-jpeg --with-freetype --with-xpm"
+      "<7.4": "--with-gd=shared"
+    build_deps_alpine: [gd-dev, freetype-dev, jpeg-dev, libpng-dev, libwebp-dev, libavif-dev, libxpm-dev]
+    build_deps_debian: [libgd-dev, libfreetype-dev, libjpeg62-turbo-dev, libpng-dev, libwebp-dev, libavif-dev, libxpm-dev]
+    run_deps_alpine: [gd, freetype, jpeg, libpng, libwebp, libavif, libxpm]
+    run_deps_debian: [libgd3, libfreetype6, libjpeg62-turbo, libpng16-16, libwebp7, libavif16, libxpm4]
+    buildable: true
+  gettext:
+    kind: bundled
+    configure: "--with-gettext=shared,/usr"
+    build_deps_alpine: [gettext-dev]
+    build_deps_debian: [gettext]
+    run_deps_alpine: [gettext]
+    run_deps_debian: [gettext]
+    buildable: true
+  gmp:
+    kind: bundled
+    configure: "--with-gmp=shared"
+    build_deps_alpine: [gmp-dev]
+    build_deps_debian: [libgmp-dev]
+    run_deps_alpine: [gmp]
+    run_deps_debian: [libgmp10]
+    buildable: true
+  iconv:
+    kind: bundled
+    configure: "--with-iconv=shared"
+    buildable: true
+  intl:
+    kind: bundled
+    configure: "--enable-intl=shared"
+    build_deps_alpine: [icu-dev]
+    build_deps_debian: [libicu-dev]
+    run_deps_alpine: [icu-libs]
+    run_deps_debian: [libicu76]
+    buildable: true
+  ldap:
+    kind: bundled
+    configure: "--with-ldap=shared,/usr"
+    build_deps_alpine: [openldap-dev, krb5-dev]
+    build_deps_debian: [libldap2-dev, libkrb5-dev]
+    run_deps_alpine: [openldap, krb5-libs]
+    run_deps_debian: [libldap2, libkrb5-3]
+    buildable: true
+  mbstring:
+    kind: bundled
+    configure: "--enable-mbstring=shared"
+    build_deps_alpine: [oniguruma-dev]
+    build_deps_debian: [libonig-dev]
+    run_deps_alpine: [oniguruma]
+    run_deps_debian: [libonig5]
+    buildable: true
+  mysqli:
+    kind: bundled
+    configure: "--with-mysqli=shared,mysqlnd"
+    buildable: true
+  odbc:
+    kind: bundled
+    configure: "--with-unixODBC=shared,/usr"
+    build_deps_alpine: [unixodbc-dev]
+    build_deps_debian: [unixodbc-dev]
+    run_deps_alpine: [unixodbc]
+    run_deps_debian: [libodbc2]
+    buildable: true
+  pcntl:
+    kind: bundled
+    configure: "--enable-pcntl=shared"
+    buildable: true
+  pdo:
+    kind: bundled
+    configure: "--enable-pdo=shared"
+    priority: 10
+    buildable: true
+  pdo_dblib:
+    kind: bundled
+    configure: "--with-pdo-dblib=shared,/usr"
+    requires: [pdo]
+    build_deps_alpine: [freetds-dev]
+    build_deps_debian: [libfreetds-dev]
+    run_deps_alpine: [freetds]
+    run_deps_debian: [libsybdb5]
+    buildable: true
+  pdo_mysql:
+    kind: bundled
+    configure: "--with-pdo-mysql=shared,mysqlnd"
+    requires: [pdo]
+    buildable: true
+  pdo_pgsql:
+    kind: bundled
+    configure: "--with-pdo-pgsql=shared,/usr"
+    requires: [pdo]
+    build_deps_alpine: [libpq-dev]
+    build_deps_debian: [libpq-dev]
+    run_deps_alpine: [libpq]
+    run_deps_debian: [libpq5]
+    buildable: true
+  pdo_sqlite:
+    kind: bundled
+    configure: "--with-pdo-sqlite=shared,/usr"
+    requires: [pdo]
+    build_deps_alpine: [sqlite-dev]
+    build_deps_debian: [libsqlite3-dev]
+    run_deps_alpine: [sqlite-libs]
+    run_deps_debian: [libsqlite3-0]
+    buildable: true
+  pgsql:
+    kind: bundled
+    configure: "--with-pgsql=shared,/usr"
+    build_deps_alpine: [libpq-dev]
+    build_deps_debian: [libpq-dev]
+    run_deps_alpine: [libpq]
+    run_deps_debian: [libpq5]
+    buildable: true
+  phar:
+    kind: bundled
+    configure: "--enable-phar=shared"
+    buildable: true
+  posix:
+    kind: bundled
+    configure: "--enable-posix=shared"
+    buildable: true
+  readline:
+    kind: bundled
+    configure: "--with-readline"
+    ini: none
+    build_deps_alpine: [readline-dev]
+    build_deps_debian: [libreadline-dev]
+    run_deps_alpine: [readline]
+    run_deps_debian: [libreadline8]
+    buildable: true
+  session:
+    kind: bundled
+    configure: "--enable-session=shared"
+    priority: 10
+    buildable: true
+  shmop:
+    kind: bundled
+    configure: "--enable-shmop=shared"
+    buildable: true
+  simplexml:
+    kind: bundled
+    configure: "--enable-simplexml=shared"
+    build_deps_alpine: [libxml2-dev]
+    build_deps_debian: [libxml2-dev]
+    run_deps_alpine: [libxml2]
+    run_deps_debian: [libxml2]
+    buildable: true
+  snmp:
+    kind: bundled
+    configure: "--with-snmp=shared,/usr"
+    build_deps_alpine: [net-snmp-dev]
+    build_deps_debian: [libsnmp-dev]
+    run_deps_alpine: [net-snmp-libs]
+    run_deps_debian: [libsnmp40t64]
+    buildable: true
+  soap:
+    kind: bundled
+    configure: "--enable-soap=shared"
+    build_deps_alpine: [libxml2-dev]
+    build_deps_debian: [libxml2-dev]
+    run_deps_alpine: [libxml2]
+    run_deps_debian: [libxml2]
+    buildable: true
+  sockets:
+    kind: bundled
+    configure: "--enable-sockets=shared"
+    priority: 10
+    buildable: true
+  sodium:
+    kind: bundled
+    configure: "--with-sodium=shared,/usr"
+    build_deps_alpine: [libsodium-dev]
+    build_deps_debian: [libsodium-dev]
+    run_deps_alpine: [libsodium]
+    run_deps_debian: [libsodium23]
+    php: ">=7.2"
+    buildable: true
+  sqlite3:
+    kind: bundled
+    configure: "--with-sqlite3=shared,/usr"
+    build_deps_alpine: [sqlite-dev]
+    build_deps_debian: [libsqlite3-dev]
+    run_deps_alpine: [sqlite-libs]
+    run_deps_debian: [libsqlite3-0]
+    buildable: true
+  sysvmsg:
+    kind: bundled
+    configure: "--enable-sysvmsg=shared"
+    buildable: true
+  sysvsem:
+    kind: bundled
+    configure: "--enable-sysvsem=shared"
+    buildable: true
+  sysvshm:
+    kind: bundled
+    configure: "--enable-sysvshm=shared"
+    buildable: true
+  tokenizer:
+    kind: bundled
+    configure: "--enable-tokenizer=shared"
+    buildable: true
+  xml:
+    kind: bundled
+    configure: "--enable-xml=shared"
+    build_deps_alpine: [libxml2-dev]
+    build_deps_debian: [libxml2-dev]
+    run_deps_alpine: [libxml2]
+    run_deps_debian: [libxml2]
+    buildable: true
+  xmlreader:
+    kind: bundled
+    configure: "--enable-xmlreader=shared"
+    build_deps_alpine: [libxml2-dev]
+    build_deps_debian: [libxml2-dev]
+    run_deps_alpine: [libxml2]
+    run_deps_debian: [libxml2]
+    buildable: true
+  xmlwriter:
+    kind: bundled
+    configure: "--enable-xmlwriter=shared"
+    build_deps_alpine: [libxml2-dev]
+    build_deps_debian: [libxml2-dev]
+    run_deps_alpine: [libxml2]
+    run_deps_debian: [libxml2]
+    buildable: true
+  xsl:
+    kind: bundled
+    configure: "--with-xsl=shared,/usr"
+    build_deps_alpine: [libxslt-dev]
+    build_deps_debian: [libxslt1-dev]
+    run_deps_alpine: [libxslt]
+    run_deps_debian: [libxslt1.1]
+    buildable: true
+  zip:
+    kind: bundled
+    configures:
+      ">=7.4": "--with-zip=shared,/usr"
+      "<7.4": "--with-libzip=shared"
+    build_deps_alpine: [libzip-dev]
+    build_deps_debian: [libzip-dev]
+    run_deps_alpine: [libzip]
+    run_deps_debian: [libzip5]
+    buildable: true
+  zlib:
+    kind: bundled
+    configure: "--with-zlib=shared,/usr"
+    build_deps_alpine: [zlib-dev]
+    build_deps_debian: [zlib1g-dev]
+    run_deps_alpine: [zlib]
+    run_deps_debian: [zlib1g]
+    priority: 10
+    buildable: true
+  opcache:
+    kind: bundled
+    configure: "--enable-opcache"
+    php: "<8.5"
+    ini: zend_extension
+    priority: 10
+    buildable: true
+  openssl:
+    kind: bundled
+    configure: "--with-openssl=shared,/usr"
+    configures:
+      "<8.1": "--with-openssl=shared,/opt/php-compat"
+    build_deps_alpine: [openssl-dev]
+    build_deps_debian: [libssl-dev]
+    run_deps_alpine: [openssl]
+    run_deps_debian: [libssl3]
+    priority: 10
+    buildable: true
+  apcu:
+    kind: pecl
+    pecl: apcu
+    version: 5.1.28
+    versions:
+      ">=8.6": "5.2.0"
+    buildable: true
+  igbinary:
+    kind: pecl
+    pecl: igbinary
+    version: 3.2.17RC1
+    versions:
+      ">=8.6": "https://codeload.github.com/igbinary/igbinary/tar.gz/master"
+    priority: 15
+    buildable: true
+  msgpack:
+    kind: pecl
+    pecl: msgpack
+    version: 3.0.1
+    versions:
+      ">=8.6": "https://codeload.github.com/msgpack/msgpack-php/tar.gz/master"
+    priority: 15
+    buildable: true
+  redis:
+    kind: pecl
+    pecl: redis
+    version: 6.3.0
+    versions:
+      ">=8.6": "6.4.0"
+    requires: [igbinary, msgpack]
+    buildable: true
+  memcached:
+    kind: pecl
+    pecl: memcached
+    version: 3.4.0
+    versions:
+      ">=8.6": "https://codeload.github.com/php-memcached-dev/php-memcached/tar.gz/master"
+    requires: [igbinary, msgpack]
+    build_deps_alpine: [libmemcached-dev]
+    build_deps_debian: [libmemcached-dev]
+    run_deps_alpine: [libmemcached]
+    run_deps_debian: [libmemcached11]
+    buildable: true
+  xdebug:
+    kind: pecl
+    pecl: xdebug
+    version: 3.5.3
+    ini: zend_extension
+    priority: 5
+    buildable: true
+  gnupg:
+    kind: pecl
+    pecl: gnupg
+    version: 1.5.4
+    build_deps_alpine: [gpgme-dev]
+    build_deps_debian: [libgpgme-dev]
+    run_deps_alpine: [gpgme]
+    run_deps_debian: [libgpgme11t64]
+    buildable: true
+  imap:
+    kind: pecl
+    kind_versions:
+      "<8.4": bundled
+    pecl: imap
+    version: 1.0.3
+    versions:
+      ">=8.6": "https://codeload.github.com/php/pecl-mail-imap/tar.gz/c441c79add125f5a01f88332805221edeebe47b0"
+    configure: "--with-imap=shared --with-imap-ssl"
+    build_deps_alpine: [imap-dev, krb5-dev, openssl-dev]
+    build_deps_debian: [libkrb5-dev, libssl-dev]
+    run_deps_alpine: [c-client]
+    run_deps_debian: [libssl3, libcrypt1]
+    buildable: true
+  pspell:
+    kind: pecl
+    pecl: pspell
+    version: 1.0.1
+    build_deps_alpine: [aspell-dev]
+    build_deps_debian: [libaspell-dev]
+    run_deps_alpine: [aspell-libs]
+    run_deps_debian: [libaspell15]
+    buildable: true
+  lzf:
+    kind: pecl
+    pecl: lzf
+    version: 1.7.0
+    buildable: true
+  amqp:
+    kind: pecl
+    pecl: amqp
+    version: 2.2.0
+    build_deps_alpine: [rabbitmq-c-dev]
+    build_deps_debian: [librabbitmq-dev]
+    run_deps_alpine: [rabbitmq-c]
+    run_deps_debian: [librabbitmq4]
+    buildable: true
+  ast:
+    kind: pecl
+    pecl: ast
+    version: 1.1.4
+    buildable: true
+  brotli:
+    kind: pecl
+    pecl: brotli
+    version: 0.21.1
+    build_deps_alpine: [brotli-dev]
+    build_deps_debian: [libbrotli-dev]
+    run_deps_alpine: [brotli-libs]
+    run_deps_debian: [libbrotli1]
+    buildable: true
+  decimal:
+    kind: pecl
+    pecl: decimal
+    version: 2.0.1
+    build_deps_alpine: [mpdecimal-dev]
+    build_deps_debian: [libmpdec-dev]
+    run_deps_alpine: [mpdecimal]
+    run_deps_debian: [libmpdec3]
+    buildable: true
+  ds:
+    kind: pecl
+    pecl: ds
+    version: 2.0.0
+    buildable: true
+  event:
+    kind: pecl
+    pecl: event
+    version: 3.2.0
+    requires: [sockets]
+    build_deps_alpine: [libevent-dev]
+    build_deps_debian: [libevent-dev]
+    run_deps_alpine: [libevent]
+    run_deps_debian: [libevent-2.1-7]
+    buildable: true
+  excimer:
+    kind: pecl
+    pecl: excimer
+    version: 1.2.6
+    buildable: true
+  grpc:
+    kind: pecl
+    pecl: grpc
+    version: 1.85.4
+    build_deps_alpine: [grpc-dev, protobuf-dev, re2-dev]
+    build_deps_debian: [libgrpc-dev, libprotobuf-dev, libre2-dev]
+    run_deps_alpine: [grpc, protobuf, re2]
+    run_deps_debian: [libgrpc++1.59t64, libprotobuf32, libre2-10]
+    buildable: true
+  imagick:
+    kind: pecl
+    pecl: imagick
+    version: 3.8.1
+    versions:
+      ">=8.6": "https://codeload.github.com/Imagick/imagick/tar.gz/master"
+    build_deps_alpine: [imagemagick-dev]
+    build_deps_debian: [libmagickwand-dev]
+    run_deps_alpine: [imagemagick, imagemagick-libs]
+    run_deps_debian: [imagemagick, libmagickwand-7.q16-10]
+    buildable: true
+  mailparse:
+    kind: pecl
+    pecl: mailparse
+    version: 3.2.1
+    buildable: true
+  maxminddb:
+    kind: pecl
+    pecl: maxminddb
+    version: 1.15.0
+    build_deps_alpine: [libmaxminddb-dev]
+    build_deps_debian: [libmaxminddb-dev]
+    run_deps_alpine: [libmaxminddb]
+    run_deps_debian: [libmaxminddb0]
+    buildable: true
+  mongodb:
+    kind: pecl
+    pecl: mongodb
+    version: 2.5.9
+    buildable: true
+  opentelemetry:
+    kind: pecl
+    pecl: opentelemetry
+    version: 1.5.0
+    requires: [protobuf]
+    build_deps_alpine: [grpc-dev, protobuf-dev, re2-dev]
+    build_deps_debian: [libgrpc-dev, libprotobuf-dev, libre2-dev]
+    run_deps_alpine: [grpc, protobuf, re2]
+    run_deps_debian: [libgrpc++1.59t64, libprotobuf32, libre2-10]
+    buildable: true
+  pcov:
+    kind: pecl
+    pecl: pcov
+    version: 1.0.12
+    buildable: true
+  protobuf:
+    kind: pecl
+    pecl: protobuf
+    version: 5.36.2
+    build_deps_alpine: [protobuf-dev]
+    build_deps_debian: [libprotobuf-dev]
+    run_deps_alpine: [protobuf]
+    run_deps_debian: [libprotobuf32]
+    buildable: true
+  psr:
+    kind: pecl
+    pecl: psr
+    version: 1.2.0
+    buildable: true
+  rdkafka:
+    kind: pecl
+    pecl: rdkafka
+    version: 6.0.5
+    build_deps_alpine: [librdkafka-dev]
+    build_deps_debian: [librdkafka-dev]
+    run_deps_alpine: [librdkafka]
+    run_deps_debian: [librdkafka1]
+    buildable: true
+  smbclient:
+    kind: pecl
+    pecl: smbclient
+    version: 1.2.0dev
+    build_deps_alpine: [samba-dev]
+    build_deps_debian: [libsmbclient-dev]
+    run_deps_alpine: [samba-libs, libsmbclient]
+    run_deps_debian: [libsmbclient0]
+    buildable: true
+  ssh2:
+    kind: pecl
+    pecl: ssh2
+    version: 1.6.1
+    build_deps_alpine: [libssh2-dev]
+    build_deps_debian: [libssh2-1-dev]
+    run_deps_alpine: [libssh2]
+    run_deps_debian: [libssh2-1t64]
+    buildable: true
+  swoole:
+    kind: pecl
+    pecl: swoole
+    version: 6.3.0
+    build_deps_alpine: [c-ares-dev, brotli-dev]
+    build_deps_debian: [libc-ares-dev, libbrotli-dev]
+    run_deps_alpine: [c-ares, brotli-libs]
+    run_deps_debian: [libc-ares2, libbrotli1]
+    buildable: true
+  uploadprogress:
+    kind: pecl
+    pecl: uploadprogress
+    version: 2.0.2
+    buildable: true
+  uuid:
+    kind: pecl
+    pecl: uuid
+    version: 1.3.0
+    build_deps_alpine: [util-linux-dev]
+    build_deps_debian: [uuid-dev]
+    run_deps_alpine: [util-linux]
+    run_deps_debian: [libuuid1]
+    buildable: true
+  xhprof:
+    kind: pecl
+    pecl: xhprof
+    version: 2.3.10
+    buildable: true
+  xlswriter:
+    kind: pecl
+    pecl: xlswriter
+    version: 3.0.0
+    buildable: true
+  yaml:
+    kind: pecl
+    pecl: yaml
+    version: 2.3.0
+    build_deps_alpine: [yaml-dev]
+    build_deps_debian: [libyaml-dev]
+    run_deps_alpine: [yaml]
+    run_deps_debian: [libyaml-0-2]
+    buildable: true
+  zstd:
+    kind: pecl
+    pecl: zstd
+    version: 0.19.1
+    build_deps_alpine: [zstd-dev]
+    build_deps_debian: [libzstd-dev]
+    run_deps_alpine: [zstd]
+    run_deps_debian: [libzstd1]
+    buildable: true
+  couchbase:
+    kind: pecl
+    pecl: couchbase
+    version: 4.6.0
+    buildable: false
+  memcache:
+    kind: pecl
+    pecl: memcache
+    version: 8.2
+    buildable: false
+  xmlrpc:
+    kind: pecl
+    pecl: xmlrpc
+    version: 1.0.0RC3
+    buildable: false
+  tidy:
+    kind: pecl
+    pecl: tidy
+    version: ""
+    buildable: false
+  spx:
+    kind: pecl
+    pecl: spx
+    version: ""
+    buildable: false

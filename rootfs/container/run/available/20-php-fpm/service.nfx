@@ -1,0 +1,20 @@
+[service]
+manifest_version = 1
+command = php-fpm
+args = -F
+name = php-fpm
+env = HOME=~${PHPFPM_USER}
+version_from = exec:php-fpm -v
+version_match = ([0-9]+\.[0-9]+\.[0-9]+)
+
+[restart]
+restarts = 0
+forever = true
+fatal-exits =
+on-fatal-message = php-fpm stopped unexpectedly, check php-fpm.conf and container logs
+
+[log]
+type = ${LOG_TYPE,,}
+path = ${PHPFPM_LOG_ERROR_PATH%/}/${PHPFPM_LOG_ERROR_FILE}
+prefix = [php-fpm]
+timestamp = %Y-%m-%dT%H:%M.%S

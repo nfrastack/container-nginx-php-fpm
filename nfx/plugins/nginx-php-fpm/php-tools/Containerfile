@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+ARG BASE_IMAGE=ghcr.io/nfrastack/container-base:alpine_3.25
+
+FROM ${BASE_IMAGE} AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN nfx package build go buildtime && go mod download
+COPY main.go plan.go ext.go ./
+COPY php/ ./php/
+RUN CGO_ENABLED=0 go build -trimpath -mod=mod \
+    -ldflags "-s -w -X main.version=container -X main.buildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -o /out/php-tools . && ln -s php-tools /out/php-plan && ln -s php-tools /out/php-ext
+
+FROM scratch AS export
+COPY --from=build /out/php-tools /

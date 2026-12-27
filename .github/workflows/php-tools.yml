@@ -1,0 +1,55 @@
+name: "php-tools - build and test Go helper"
+
+on:
+  push:
+    paths:
+      - 'nfx/plugins/nginx-php-fpm/php-tools/**'
+  pull_request:
+    paths:
+      - 'nfx/plugins/nginx-php-fpm/php-tools/**'
+  workflow_dispatch:
+
+env:
+  GO_VERSION: '1.27.5'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nfx/plugins/nginx-php-fpm/php-tools
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go.sum
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -count=1 -short ./...
+
+      - name: Build
+        run: |
+          COMMIT=$(git rev-parse --short=7 HEAD)
+          BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
+            go build -trimpath -mod=mod \
+            -ldflags "-s -w -X main.version=${{ github.ref_name }} -X main.buildTime=${BUILD_DATE}" \
+            -o php-tools_${{ matrix.goos }}_${{ matrix.goarch }} .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: php-tools_${{ matrix.goos }}_${{ matrix.goarch }}
+          path: nfx/plugins/nginx-php-fpm/php-tools/php-tools_${{ matrix.goos }}_${{ matrix.goarch }}
+          retention-days: 7
+          if-no-files-found: error

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: © 2026 Nfrastack <code@nfrastack.com>
+#
+# SPDX-License-Identifier: MIT
+
+[init]
+name = 20-php-fpm
+manifest_version = 1
+run = sequential
+
+[step.disable]
+op = call
+func = phpfpm_disable
+
+[step.configure]
+[if:ENABLE_PHP_FPM=true]
+op = call
+func = phpfpm_configure
